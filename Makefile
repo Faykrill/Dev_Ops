@@ -1,56 +1,54 @@
-SHELL := /bin/bash
+API_CONFIG = wrangler.api.jsonc
+WORKER_CONFIG = wrangler.consumer.jsonc
+WEB_CONFIG = wrangler.web.jsonc
 
-export VM_NAME := quotes-lab
-export MULTIPASS := multipass.exe
+.PHONY: help install dev lint test deploy smoke logs clean migrate queues secrets
 
-ANSIBLE_DIR := infra/ansible
-ANSIBLE := ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/lab/hosts.yml
+help:
+	@echo "install dev lint test deploy smoke logs clean migrate queues secrets"
 
-.PHONY: setup destroy provision deploy run verify fault-test ci
+install:
+	npm install
 
-setup:
-	@bash scripts/setup.sh
+dev:
+	node scripts/dev.mjs
 
-destroy:
-	@bash scripts/destroy.sh
+lint:
+	npm run lint
+	npm run typecheck
 
-provision: setup
-	cd $(ANSIBLE_DIR) && $(ANSIBLE) playbooks/bootstrap.yml
-	cd $(ANSIBLE_DIR) && $(ANSIBLE) playbooks/site.yml
+test:
+	npm test
 
-deploy: setup
-	cd $(ANSIBLE_DIR) && $(ANSIBLE) playbooks/site.yml
+migrate:
+	node scripts/migrate.mjs
 
-run:
-	@test -n "$(URL)" || { echo "Использование: make run URL=<url> [CRASH=1]"; exit 1; }
-	@mkdir -p .lab
-	@JOB_ID="job-$$(date +%s)-$$RANDOM"; \
-	echo "$$JOB_ID" > .lab/last_job_id; \
-	echo "Отправляю задание job_id=$$JOB_ID"; \
-	cd $(ANSIBLE_DIR) && $(ANSIBLE) playbooks/run.yml \
-	  -e job_id="$$JOB_ID" -e job_url="$(URL)" $(if $(CRASH),-e crash="$(CRASH)")
+queues:
+	node scripts/queues.mjs
 
-verify:
-	@test -f .lab/last_job_id || { echo "Сначала выполните make run URL=..."; exit 1; }
-	@JOB_ID="$$(cat .lab/last_job_id)"; \
-	cd $(ANSIBLE_DIR) && $(ANSIBLE) playbooks/verify.yml -e job_id="$$JOB_ID"
+secrets:
+	npx wrangler secret put DATABASE_URL -c $(API_CONFIG)
+	npx wrangler secret put INTERNAL_TOKEN -c $(API_CONFIG)
+	npx wrangler secret put DATABASE_URL -c $(WORKER_CONFIG)
+	npx wrangler secret put INTERNAL_TOKEN -c $(WORKER_CONFIG)
 
-fault-test:
-	@mkdir -p .lab
-	@JOB_ID="ft-$$(date +%s)-$$RANDOM"; \
-	echo "fault-test job_id=$$JOB_ID"; \
-	cd $(ANSIBLE_DIR) && $(ANSIBLE) playbooks/fault_test.yml \
-	  -e job_id="$$JOB_ID" -e job_url="https://quotes.toscrape.com/scroll"
+deploy: queues
+	npx wrangler deploy -c $(API_CONFIG)
+	npx wrangler deploy -c $(WORKER_CONFIG)
+	npx vite build web
+	npx wrangler deploy -c $(WEB_CONFIG)
 
-ci:
-	@echo "==> Установка коллекций Ansible"
-	cd $(ANSIBLE_DIR) && ansible-galaxy collection install -r requirements.yml
-	@echo "==> Проверка YAML (yamllint)"
-	find infra deploy -name '*.yml' -o -name '*.yaml' | xargs yamllint -c .yamllint
-	@echo "==> Ansible lint"
-	cd $(ANSIBLE_DIR) && ansible-lint playbooks/ roles/
-	@echo "==> Синтаксис playbook-ов"
-	cd $(ANSIBLE_DIR) && ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/hosts.example.yml --syntax-check playbooks/bootstrap.yml playbooks/site.yml playbooks/verify.yml playbooks/run.yml playbooks/fault_test.yml
-	@echo "==> Docker Compose config"
-	docker compose -f deploy/compose.yaml config --quiet
-	@echo "CI OK"
+smoke:
+	node scripts/smoke.mjs
+
+logs:
+	node scripts/logs.mjs
+
+clean:
+	rm -rf node_modules web/dist .wrangler coverage
+
+reap:
+	node scripts/reap.mjs
+
+chaos:
+	node scripts/chaos.mjs

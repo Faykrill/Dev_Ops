@@ -1,0 +1,18 @@
+{
+  "workers_dev": true,
+  "preview_urls": false,
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "l4-api",
+  "main": "src/api/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5173,https://l4-web.faykrill.workers.dev",
+    "MAX_ATTEMPTS": "4",
+    "LEASE_SECONDS": "240"
+  },
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "scrape-jobs" }]
+  }
+}

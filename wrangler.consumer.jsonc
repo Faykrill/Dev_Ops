@@ -1,0 +1,32 @@
+{
+  "workers_dev": true,
+  "preview_urls": false,
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "l4-worker",
+  "main": "src/consumer/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "browser": { "binding": "BROWSER" },
+  "vars": {
+    "MAX_ATTEMPTS": "4",
+    "LEASE_SECONDS": "240",
+    "SCRIPT_TIMEOUT_MS": "120000",
+    "MAX_SCROLLS": "40",
+    "BROWSER_MODE": "binding"
+  },
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "scrape-jobs" }],
+    "consumers": [
+      {
+        "queue": "scrape-jobs",
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+        "max_concurrency": 2,
+        "dead_letter_queue": "scrape-jobs-dlq"
+      }
+    ]
+  },
+  "triggers": { "crons": ["*/15 * * * *"] }
+}

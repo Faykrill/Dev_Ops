@@ -22,3 +22,17 @@ infra/*.tfstate.backup
 .idea/
 .vscode/
 .DS_Store
+
+.env
+.env.*
+!.env.example
+.venv/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+.DS_Store
+.dev.vars
+web/dist
+.wrangler
